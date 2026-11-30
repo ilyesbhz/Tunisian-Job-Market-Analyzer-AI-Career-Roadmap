@@ -5,24 +5,31 @@ import { BarChart3 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { APP_CONFIG } from "@/config/app-config";
 
+import { MarketPreview } from "./_components/market-preview";
+
+// Login and signup stay static pages; the market snapshot is refreshed at most once an hour
+export const revalidate = 3600;
+
 export default function AuthLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <main>
       <div className="grid h-dvh justify-center p-2 lg:grid-cols-2">
-        <div className="bg-primary relative order-2 hidden h-full rounded-3xl lg:flex">
-          <div className="text-primary-foreground absolute top-10 space-y-1 px-10">
+        <div className="bg-primary text-primary-foreground relative order-2 hidden h-full min-h-0 flex-col gap-6 overflow-hidden rounded-3xl p-10 lg:flex">
+          <div className="space-y-1">
             <BarChart3 className="size-10" />
             <h1 className="text-2xl font-medium">{APP_CONFIG.name}</h1>
             <p className="text-sm">Tunisian job market intelligence.</p>
           </div>
 
-          <div className="absolute bottom-10 flex w-full justify-between px-10">
-            <div className="text-primary-foreground flex-1 space-y-1">
+          <MarketPreview />
+
+          <div className="mt-auto flex w-full justify-between">
+            <div className="flex-1 space-y-1">
               <h2 className="font-medium">Explore opportunities</h2>
               <p className="text-sm">Browse job offers across sectors and cities, in Tunisia and abroad.</p>
             </div>
             <Separator orientation="vertical" className="mx-3 h-auto!" />
-            <div className="text-primary-foreground flex-1 space-y-1">
+            <div className="flex-1 space-y-1">
               <h2 className="font-medium">Compare salaries</h2>
               <p className="text-sm">Every salary is converted to TND per month using daily exchange rates.</p>
             </div>

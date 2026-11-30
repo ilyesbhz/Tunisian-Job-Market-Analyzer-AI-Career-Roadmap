@@ -1,28 +1,28 @@
 {
- "generated_at": "2026-11-23T14:59:19+00:00",
+ "generated_at": "2026-11-29T21:38:48+00:00",
  "rows": {
   "market_overview": 3,
   "sector_summary": 67,
-  "tool_demand": 224,
+  "tool_demand": 221,
   "seniority_mix": 98,
   "salary_by_seniority": 5,
-  "region_summary": 127,
-  "salary_estimate_summary": 92,
-  "daily_trend": 76,
+  "region_summary": 129,
+  "salary_estimate_summary": 94,
+  "daily_trend": 83,
   "pay_percentile_by_sector": 23
  },
  "data_window": {
   "fr": {
    "first_posting": "2022-05-24",
-   "last_posting": "2026-11-22"
+   "last_posting": "2026-11-29"
   },
   "gb": {
    "first_posting": "2026-10-20",
-   "last_posting": "2026-11-22"
+   "last_posting": "2026-11-29"
   },
   "tn": {
    "first_posting": "2026-08-28",
-   "last_posting": "2026-11-21"
+   "last_posting": "2026-11-28"
   }
  },
  "caveats": [

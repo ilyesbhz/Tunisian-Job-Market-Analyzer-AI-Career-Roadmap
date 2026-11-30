@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { getFilterOptions } from "@/lib/jobs";
 import { CAREER_STATUSES, type RoadmapInput } from "@/lib/roadmap/schema";
 
-import { RoadmapForm } from "./_components/roadmap-form";
+import { RoadmapBuilder } from "./_components/roadmap-builder";
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -43,7 +43,8 @@ export default async function RoadmapPage() {
           <CardHeader>
             <CardTitle>Your profile</CardTitle>
             <CardDescription>
-              The more precise the target role, the better the matching offers.{" "}
+              Fill it in by hand or import your CV. The more precise the target role, the better the matching
+              offers.{" "}
               {profile.targetRole || profile.skills.length ? (
                 <>Pre-filled from your <Link href="/dashboard/profile" className="text-foreground underline underline-offset-4">profile</Link>.</>
               ) : (
@@ -52,7 +53,7 @@ export default async function RoadmapPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <RoadmapForm
+            <RoadmapBuilder
               countries={countries}
               defaults={{
                 status: profile.careerStatus,

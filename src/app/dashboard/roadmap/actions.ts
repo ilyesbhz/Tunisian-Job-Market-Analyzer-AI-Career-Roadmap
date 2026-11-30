@@ -10,6 +10,7 @@ import { getFilterOptions } from "@/lib/jobs";
 import { generateRoadmapPlan } from "@/lib/roadmap/generate";
 import { computeMarketFacts } from "@/lib/roadmap/market";
 import { roadmapInputSchema } from "@/lib/roadmap/schema";
+import { extractResumeText, parseResume, ResumeError, type ResumeProfile } from "@/lib/roadmap/resume";
 
 const DAILY_LIMIT = 10;
 
@@ -70,4 +71,65 @@ export async function deleteRoadmap(formData: FormData) {
   }
   revalidatePath("/dashboard/roadmap");
   redirect("/dashboard/roadmap");
+}
+
+// ---------- Resume import ----------
+
+export type ResumeImportState =
+  | { ok: true; profile: ResumeProfile; savedToProfile: boolean; filled: string[] }
+  | { ok: false; message: string }
+  | undefined;
+
+// Each import keeps the local model busy for a while: at most this many per user per hour.
+// In memory on purpose (one server process); nothing about the CV is stored anywhere.
+const IMPORTS_PER_HOUR = 10;
+const recentImports = new Map<number, number[]>();
+
+export async function importResume(_prev: ResumeImportState, formData: FormData): Promise<ResumeImportState> {
+  const user = await getCurrentUser();
+
+  const now = Date.now();
+  const times = (recentImports.get(user.id) ?? []).filter((t) => now - t < 60 * 60 * 1000);
+  if (times.length >= IMPORTS_PER_HOUR) {
+    return { ok: false, message: "You have imported several CVs in the last hour. Try again a bit later." };
+  }
+
+  const file = formData.get("resume");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choose your CV file first." };
+
+  try {
+    const text = await extractResumeText(file);
+    const { countries } = await getFilterOptions();
+    recentImports.set(user.id, [...times, now]);
+    const profile = await parseResume(text, countries);
+
+    const filled = [
+      profile.status && "your situation",
+      profile.targetRole && "target role",
+      profile.country && "country",
+      profile.skills.length > 0 && `${profile.skills.length} skills`,
+    ].filter((x): x is string => Boolean(x));
+    if (filled.length === 0) {
+      return { ok: false, message: "We could not find your role or skills in this CV. Fill in the form by hand." };
+    }
+
+    const saveToProfile = formData.get("saveToProfile") === "on";
+    if (saveToProfile) {
+      // Only overwrite what the CV actually gave us
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(profile.status && { careerStatus: profile.status }),
+          ...(profile.targetRole && { targetRole: profile.targetRole }),
+          ...(profile.country && { preferredCountry: profile.country }),
+          ...(profile.skills.length > 0 && { skills: profile.skills }),
+        },
+      });
+      revalidatePath("/dashboard/profile");
+    }
+    return { ok: true, profile, savedToProfile: saveToProfile, filled };
+  } catch (e) {
+    if (e instanceof ResumeError || e instanceof AiUnavailableError) return { ok: false, message: e.message };
+    throw e;
+  }
 }

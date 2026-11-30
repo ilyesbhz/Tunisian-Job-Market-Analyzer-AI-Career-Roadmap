@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Plus, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +29,27 @@ export type RoadmapDefaults = {
   skills: string[];
 };
 
-export function RoadmapForm({ countries, defaults }: { countries: string[]; defaults: RoadmapDefaults }) {
+export function RoadmapForm({
+  countries,
+  defaults,
+  suggestions = [],
+}: {
+  countries: string[];
+  defaults: RoadmapDefaults;
+  suggestions?: string[]; // skills found elsewhere in an imported CV, added only if the user clicks them
+}) {
   const [state, action, pending] = useActionState(createRoadmap, undefined);
+  const skillsRef = useRef<HTMLTextAreaElement>(null);
+  const [pendingSuggestions, setPendingSuggestions] = useState(suggestions);
+
+  const addSkill = (skill: string) => {
+    const box = skillsRef.current;
+    if (box) {
+      const current = box.value.trim().replace(/,\s*$/, "");
+      box.value = current ? `${current}, ${skill}` : skill;
+    }
+    setPendingSuggestions((list) => list.filter((s) => s !== skill));
+  };
   const err = state?.errors;
 
   return (
@@ -87,10 +106,28 @@ export function RoadmapForm({ countries, defaults }: { countries: string[]; defa
             id="skills"
             name="skills"
             rows={2}
+            ref={skillsRef}
             defaultValue={defaults.skills.join(", ")}
             placeholder="e.g. Python, SQL, Excel, English"
           />
           <FieldDescription>Separate them with commas. They are compared with what offers ask for.</FieldDescription>
+          {pendingSuggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-muted-foreground text-xs">Also in your CV:</span>
+              {pendingSuggestions.map((s) => (
+                <Button
+                  key={s}
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => addSkill(s)}
+                  aria-label={`Add ${s} to your skills`}
+                >
+                  <Plus /> {s}
+                </Button>
+              ))}
+            </div>
+          )}
           <FieldError>{err?.skills?.[0]}</FieldError>
         </Field>
 

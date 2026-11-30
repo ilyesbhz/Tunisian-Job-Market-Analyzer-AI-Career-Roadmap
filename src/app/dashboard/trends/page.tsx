@@ -102,7 +102,11 @@ export default async function TrendsPage({
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatTile label="Active offers" value={fmt(t.overview.activeJobs)} hint={`in ${name}`} />
-            <StatTile label="Companies hiring" value={fmt(t.overview.companies)} hint="Posted at least one offer" />
+            <StatTile
+              label="Companies posting"
+              value={fmt(t.overview.companies)}
+              hint={`At least one offer since ${dateFmt.format(new Date(t.overview.firstPosting))}`}
+            />
             <StatTile
               label="Median stated salary"
               value={t.overview.medianMonthly ? `${fmt(t.overview.medianMonthly)} ${t.currency}` : "-"}

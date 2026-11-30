@@ -15,11 +15,19 @@ const chartConfig = {
   value: { label: "Value", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
-export function HBarChart({ data, label = "Offers" }: { data: { name: string; value: number }[]; label?: string }) {
+export function HBarChart({
+  data,
+  label = "Offers",
+  className = "h-72",
+}: {
+  data: { name: string; value: number }[];
+  label?: string;
+  className?: string; // height of the plot, including the axis labels
+}) {
   if (data.length === 0) return <p className="text-muted-foreground text-sm">No data.</p>;
 
   return (
-    <ChartContainer config={{ value: { ...chartConfig.value, label } }} className="aspect-auto h-72 w-full">
+    <ChartContainer config={{ value: { ...chartConfig.value, label } }} className={`aspect-auto w-full ${className}`}>
       <BarChart accessibilityLayer data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
         <CartesianGrid horizontal={false} />
         <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
@@ -91,10 +99,16 @@ const dailyConfig = {
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function DailyTrendChart({ data }: { data: { day: string; newJobs: number | null; avg7: number | null }[] }) {
+export function DailyTrendChart({
+  data,
+  className = "h-80",
+}: {
+  data: { day: string; newJobs: number | null; avg7: number | null }[];
+  className?: string;
+}) {
   if (data.length === 0) return <p className="text-muted-foreground text-sm">No data.</p>;
   return (
-    <ChartContainer config={dailyConfig} className="aspect-auto h-80 w-full">
+    <ChartContainer config={dailyConfig} className={`aspect-auto w-full ${className}`}>
       <ComposedChart accessibilityLayer data={data} margin={{ left: 0, right: 8, top: 8 }} barCategoryGap={1}>
         <CartesianGrid vertical={false} />
         <XAxis
