@@ -23,6 +23,7 @@ model User {
   savedSearches SavedSearch[]
   favorites     Favorite[]
   roadmaps      Roadmap[]
+  importRuns    ImportRun[]
   // Career profile: shown on the profile page and used to pre-fill the roadmap form
   careerStatus     CareerStatus?
   targetRole       String?
@@ -143,4 +144,28 @@ model Roadmap {
   model      String
   createdAt  DateTime @default(now())
   @@index([userId, createdAt])
+}
+
+// One run of the job-offer import (prisma/seed.ts or the admin page), for the admin history
+model ImportRun {
+  id            Int             @id @default(autoincrement())
+  startedAt     DateTime        @default(now())
+  finishedAt    DateTime?
+  status        ImportStatus    @default(RUNNING)
+  trigger       String          // "web" (admin page) or "cli" (npm run import:jobs)
+  userId        Int?            // the admin who started it from the web
+  user          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fileName      String
+  processed     Int             @default(0)
+  skipped       Int             @default(0)
+  deactivated   Int             @default(0)
+  activeOffers  Int?
+  message       String?         // warning or error text
+  @@index([startedAt])
+}
+
+enum ImportStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
 }

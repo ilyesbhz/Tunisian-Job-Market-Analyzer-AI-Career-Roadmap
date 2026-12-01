@@ -1,4 +1,15 @@
-import { Bookmark, BriefcaseBusiness, CircleUser, LayoutDashboard, LineChart, type LucideIcon, Route } from "lucide-react";
+import {
+  Bookmark,
+  BriefcaseBusiness,
+  CircleUser,
+  DatabaseZap,
+  LayoutDashboard,
+  LineChart,
+  type LucideIcon,
+  Route,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 
 export type NavBadge = "new" | "updated" | "soon";
 
@@ -35,6 +46,7 @@ export type NavMainItem = NavMainLinkItem | NavMainParentItem;
 export interface NavGroup {
   id: number;
   label?: string;
+  adminOnly?: boolean; // shown only to admins (the pages check the role themselves too)
   items: NavMainItem[];
 }
 
@@ -57,4 +69,16 @@ export const sidebarItems: NavGroup[] = [
       { id: "profile", title: "Profile", url: "/dashboard/profile", icon: CircleUser },
     ],
   },
+  {
+    id: 3,
+    label: "Administration",
+    adminOnly: true,
+    items: [
+      { id: "admin", title: "Overview", url: "/dashboard/admin", icon: ShieldCheck },
+      { id: "admin-users", title: "Users", url: "/dashboard/admin/users", icon: Users },
+      { id: "admin-import", title: "Data import", url: "/dashboard/admin/import", icon: DatabaseZap },
+    ],
+  },
 ];
+
+export const navGroupsFor = (role: string) => sidebarItems.filter((g) => !g.adminOnly || role === "ADMIN");

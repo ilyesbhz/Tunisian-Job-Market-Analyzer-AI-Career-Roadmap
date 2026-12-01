@@ -90,7 +90,10 @@ export function NavMain({ items }: NavMainProps) {
     }
 
     // Sub-pages (e.g. /dashboard/roadmap/12) keep their section highlighted; the overview only matches itself
-    return path === item.url || (item.url !== "/dashboard" && path.startsWith(`${item.url}/`));
+    // Section landing pages ("/dashboard", "/dashboard/admin") match only themselves, so their sibling
+    // pages don't light up two items at once; other items stay highlighted on their sub-pages
+    const exactOnly = item.url === "/dashboard" || item.url === "/dashboard/admin";
+    return path === item.url || (!exactOnly && path.startsWith(`${item.url}/`));
   };
 
   const isSubItemActive = (url: string) => {

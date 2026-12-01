@@ -60,7 +60,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
               />
-              <SearchDialog />
+              <SearchDialog role={user.role} />
             </div>
             <div className="flex items-center gap-2">
               <LayoutControls />

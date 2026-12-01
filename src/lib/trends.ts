@@ -9,6 +9,8 @@ const DIR = path.join(process.cwd(), "data", "analytics");
 export const TREND_COUNTRIES = {
   tn: { name: "Tunisia", currency: "TND" },
   fr: { name: "France", currency: "EUR" },
+  ca: { name: "Canada", currency: "CAD" },
+  de: { name: "Germany", currency: "EUR" },
   gb: { name: "United Kingdom", currency: "GBP" },
 } as const;
 export type TrendCountry = keyof typeof TREND_COUNTRIES;
@@ -129,7 +131,8 @@ export async function getTrends(country: TrendCountry) {
     topTools,
     sectors: sectorRows,
     seniority: seniorityRows,
-    payBySector: (payBySector ?? []).filter((r) => r.tn != null || r.fr != null || r.gb != null),
+    payBySector: (payBySector ?? []).filter((r) =>
+      (Object.keys(TREND_COUNTRIES) as TrendCountry[]).some((c) => r[c] != null)),
   };
 }
 

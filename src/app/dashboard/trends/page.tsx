@@ -65,7 +65,7 @@ export default async function TrendsPage({
 }) {
   await getCurrentUser();
   const raw = (await searchParams).country;
-  const country: TrendCountry = raw === "fr" || raw === "gb" ? raw : "tn";
+  const country: TrendCountry = typeof raw === "string" && raw in TREND_COUNTRIES ? (raw as TrendCountry) : "tn";
   const t = await getTrends(country);
   const name = TREND_COUNTRIES[country].name;
   const money = (n: number | null) => (n == null ? "-" : `${fmt(n)} ${t.currency}`);
