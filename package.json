@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "import:jobs": "tsx prisma/seed.ts",
-    "make:admin": "tsx prisma/make-admin.ts"
+    "make:admin": "tsx prisma/make-admin.ts",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

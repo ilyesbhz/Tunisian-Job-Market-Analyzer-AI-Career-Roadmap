@@ -4,11 +4,12 @@ import { AiUnavailableError } from "./errors";
 import type { AiProvider } from "./provider";
 
 const OLLAMA_URL = process.env.OLLAMA_URL ?? "http://localhost:11434";
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "qwen2.5:7b";
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "qwen3.5:4b"; // same model as the tn-jobs pipeline (config.py)
 const TIMEOUT_MS = 180_000; // a 7B model on a laptop can take a minute or two
 
 export const ollamaProvider: AiProvider = {
   id: `ollama:${OLLAMA_MODEL}`,
+  isLocal: true,
 
   async generateJson({ system, prompt, schema }) {
     let res: Response;

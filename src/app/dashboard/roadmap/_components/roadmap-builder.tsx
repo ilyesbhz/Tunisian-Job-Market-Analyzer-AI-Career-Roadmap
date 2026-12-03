@@ -13,7 +13,15 @@ import { type RoadmapDefaults, RoadmapForm } from "./roadmap-form";
 
 type Mode = "manual" | "resume";
 
-export function RoadmapBuilder({ countries, defaults }: { countries: string[]; defaults: RoadmapDefaults }) {
+export function RoadmapBuilder({
+  countries,
+  defaults,
+  aiIsLocal,
+}: {
+  countries: string[];
+  defaults: RoadmapDefaults;
+  aiIsLocal: boolean; // where the CV text goes: our own machine, or a hosted AI service
+}) {
   const [mode, setMode] = useState<Mode>("manual");
   const [formDefaults, setFormDefaults] = useState(defaults);
   const [formKey, setFormKey] = useState(0); // remounts the form so it shows the imported values
@@ -95,9 +103,19 @@ export function RoadmapBuilder({ countries, defaults }: { countries: string[]; d
 
           <p className="text-muted-foreground flex items-start gap-2 text-xs">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-            Your skills are read directly from your CV&apos;s skills section; a local AI model only works out your
-            situation, target role and country. The file and its text are not stored, and nothing is sent to an
-            outside service.
+            {aiIsLocal ? (
+              <>
+                Your skills are read directly from your CV&apos;s skills section; a local AI model only works out your
+                situation, target role and country. The file and its text are not stored, and nothing is sent to an
+                outside service.
+              </>
+            ) : (
+              <>
+                Your skills are read directly from your CV&apos;s skills section. To work out your situation, target
+                role and country, the CV&apos;s text is sent to our AI service provider. The file and its text are not
+                stored by this site.
+              </>
+            )}
           </p>
         </form>
       ) : (

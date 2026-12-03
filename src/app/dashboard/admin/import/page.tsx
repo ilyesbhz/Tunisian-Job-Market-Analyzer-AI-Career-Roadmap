@@ -7,6 +7,10 @@ import { prisma } from "@/lib/db";
 import { ImportButton } from "../_components/import-button";
 import { getJobsFileInfo } from "../data-file";
 
+// The import (a server action on this page) upserts ~6,000 offers: on Vercel, talking to a remote database,
+// that can take a few minutes, longer than the default function time limit
+export const maxDuration = 300;
+
 const fmt = (n: number) => n.toLocaleString("en-US");
 const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 

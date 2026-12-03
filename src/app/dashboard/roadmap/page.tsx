@@ -5,10 +5,15 @@ import { ChevronRight, Route } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/dal";
 import { prisma } from "@/lib/db";
+import { getAiProvider } from "@/lib/ai/provider";
 import { getFilterOptions } from "@/lib/jobs";
 import { CAREER_STATUSES, type RoadmapInput } from "@/lib/roadmap/schema";
 
 import { RoadmapBuilder } from "./_components/roadmap-builder";
+
+// Roadmap generation and CV import call the AI model from this page's server actions:
+// give them time on serverless hosts (Vercel), where the default limit can be shorter
+export const maxDuration = 120;
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -54,6 +59,7 @@ export default async function RoadmapPage() {
           </CardHeader>
           <CardContent>
             <RoadmapBuilder
+              aiIsLocal={getAiProvider().isLocal}
               countries={countries}
               defaults={{
                 status: profile.careerStatus,
