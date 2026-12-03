@@ -51,57 +51,112 @@ export type ImportResult = {
   invalidSamples: { index: number; errors: Record<string, string[] | undefined> }[];
 };
 
+// Errors that mean "the connection dropped or the database is briefly unavailable", worth retrying:
+// P1001 can't reach server, P1002 timed out, P1008 operation timed out, P1017 server closed the connection,
+// P2024 timed out waiting for a pooled connection. A remote database (Neon) does this from time to time.
+const TRANSIENT_CODES = new Set(["P1001", "P1002", "P1008", "P1017", "P2024"]);
+const RETRY_DELAYS_MS = [1000, 3000, 8000, 15000];
+// Offers sent at the same time: over a slow link (~400 ms per round trip) one at a time takes very long
+const CONCURRENCY = 8;
+
+function isTransient(e: unknown) {
+  const code = (e as { code?: string })?.code;
+  const msg = (e as Error)?.message ?? "";
+  return (code !== undefined && TRANSIENT_CODES.has(code)) || /closed the connection|Can't reach database|ECONNRESET|ETIMEDOUT/i.test(msg);
+}
+
+/** Runs `fn`, retrying a few times when the database connection drops. */
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!isTransient(e) || attempt >= RETRY_DELAYS_MS.length) throw e;
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
+/** Runs `worker` over `items` with at most `limit` running at once. */
+async function forEachLimited<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
+  let next = 0;
+  const lanes = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) await worker(items[next++]);
+  });
+  await Promise.all(lanes);
+}
+
 /**
  * Imports `records` (the parsed jobs.json array) and logs the run in ImportRun.
- * Refuses to start while another import is running.
+ * Refuses to start while another import is running, unless `force` (command line only) says the
+ * "running" one is a leftover from a crash.
  */
 export async function importJobs(
   prisma: PrismaClient,
   records: unknown,
-  opts: { fileName: string; trigger: "web" | "cli"; userId?: number },
+  opts: {
+    fileName: string;
+    trigger: "web" | "cli";
+    userId?: number;
+    force?: boolean;
+    onProgress?: (done: number, total: number) => void;
+  },
 ): Promise<ImportResult> {
   // Runs left RUNNING by a crash would otherwise block every future import
-  await prisma.importRun.updateMany({
-    where: { status: "RUNNING", startedAt: { lt: new Date(Date.now() - STALE_RUN_MS) } },
-    data: { status: "FAILED", finishedAt: new Date(), message: "Interrupted (the server stopped during the import)." },
-  });
-  if (await prisma.importRun.findFirst({ where: { status: "RUNNING" }, select: { id: true } })) {
+  await withRetry(() =>
+    prisma.importRun.updateMany({
+      where: {
+        status: "RUNNING",
+        ...(!opts.force && { startedAt: { lt: new Date(Date.now() - STALE_RUN_MS) } }),
+      },
+      data: { status: "FAILED", finishedAt: new Date(), message: "Interrupted (stopped before the end of the import)." },
+    }),
+  );
+  if (await withRetry(() => prisma.importRun.findFirst({ where: { status: "RUNNING" }, select: { id: true } }))) {
     throw new ImportBusyError("Another import is already running. Wait for it to finish.");
   }
 
-  const run = await prisma.importRun.create({
-    data: { trigger: opts.trigger, userId: opts.userId ?? null, fileName: opts.fileName },
-  });
+  const run = await withRetry(() =>
+    prisma.importRun.create({ data: { trigger: opts.trigger, userId: opts.userId ?? null, fileName: opts.fileName } }),
+  );
 
   try {
     if (!Array.isArray(records)) throw new Error("The file must contain a JSON array of offers.");
 
     const runStart = run.startedAt;
-    const sourceIds = new Map<string, number>();
-    let processed = 0;
     let skipped = 0;
     const invalidSamples: ImportResult["invalidSamples"] = [];
 
+    // 1. Validate everything first, so a bad file fails before touching the database
+    const valid: z.infer<typeof recordSchema>[] = [];
     for (const [i, item] of records.entries()) {
       const parsed = recordSchema.safeParse(item);
-      if (!parsed.success) {
+      if (parsed.success) {
+        valid.push(parsed.data);
+      } else {
         skipped++;
         if (invalidSamples.length < 5) invalidSamples.push({ index: i, errors: parsed.error.flatten().fieldErrors });
-        continue;
       }
-      const r = parsed.data;
+    }
 
-      let sourceId = sourceIds.get(r.source.name);
-      if (sourceId === undefined) {
-        const source = await prisma.source.upsert({
+    // 2. Sources (a handful), one by one
+    const sourceIds = new Map<string, number>();
+    for (const r of valid) {
+      if (sourceIds.has(r.source.name)) continue;
+      const source = await withRetry(() =>
+        prisma.source.upsert({
           where: { name: r.source.name },
           update: { type: r.source.type, country: r.source.country },
           create: r.source,
-        });
-        sourceId = source.id;
-        sourceIds.set(r.source.name, sourceId);
-      }
+        }),
+      );
+      sourceIds.set(r.source.name, source.id);
+    }
 
+    // 3. Offers, several at a time; each upsert is retried if the connection drops (safe: same data again)
+    let processed = 0;
+    await forEachLimited(valid, CONCURRENCY, async (r) => {
+      const sourceId = sourceIds.get(r.source.name) as number;
       const postedAt = r.postedAt ? new Date(r.postedAt) : null;
       const validThrough = r.validThrough ? new Date(r.validThrough) : null;
       const data = {
@@ -129,46 +184,55 @@ export async function importJobs(
         isActive: true,
         lastImportedAt: runStart,
       };
-
-      await prisma.jobOffer.upsert({
-        where: { sourceId_externalId: { sourceId, externalId: r.externalId } },
-        update: data,
-        create: { ...data, sourceId, externalId: r.externalId },
-      });
+      await withRetry(() =>
+        prisma.jobOffer.upsert({
+          where: { sourceId_externalId: { sourceId, externalId: r.externalId } },
+          update: data,
+          create: { ...data, sourceId, externalId: r.externalId },
+        }),
+      );
       processed++;
-    }
+      if (processed % 250 === 0 || processed === valid.length) opts.onProgress?.(processed, valid.length);
+    });
 
-    // Deactivate the offers of these sources that this run did not contain
+    // 4. Deactivate the offers of these sources that this run did not contain
     let deactivated = 0;
     let warning: string | null = null;
     if (processed === 0 || skipped / records.length > MAX_INVALID_SHARE) {
       warning = "Too many invalid records: offers missing from this file were NOT marked inactive.";
     } else {
-      const result = await prisma.jobOffer.updateMany({
-        where: {
-          sourceId: { in: [...sourceIds.values()] },
-          isActive: true,
-          OR: [{ lastImportedAt: null }, { lastImportedAt: { lt: runStart } }],
-        },
-        data: { isActive: false },
-      });
+      const result = await withRetry(() =>
+        prisma.jobOffer.updateMany({
+          where: {
+            sourceId: { in: [...sourceIds.values()] },
+            isActive: true,
+            OR: [{ lastImportedAt: null }, { lastImportedAt: { lt: runStart } }],
+          },
+          data: { isActive: false },
+        }),
+      );
       deactivated = result.count;
     }
 
-    const [totalOffers, activeOffers] = await Promise.all([
-      prisma.jobOffer.count(),
-      prisma.jobOffer.count({ where: { isActive: true } }),
-    ]);
-    await prisma.importRun.update({
-      where: { id: run.id },
-      data: { status: "SUCCEEDED", finishedAt: new Date(), processed, skipped, deactivated, activeOffers, message: warning },
-    });
+    const [totalOffers, activeOffers] = await withRetry(() =>
+      Promise.all([prisma.jobOffer.count(), prisma.jobOffer.count({ where: { isActive: true } })]),
+    );
+    await withRetry(() =>
+      prisma.importRun.update({
+        where: { id: run.id },
+        data: { status: "SUCCEEDED", finishedAt: new Date(), processed, skipped, deactivated, activeOffers, message: warning },
+      }),
+    );
     return { runId: run.id, processed, skipped, deactivated, activeOffers, totalOffers, warning, invalidSamples };
   } catch (e) {
-    await prisma.importRun.update({
-      where: { id: run.id },
-      data: { status: "FAILED", finishedAt: new Date(), message: (e as Error).message.slice(0, 500) },
-    });
+    // Best effort: if the database is unreachable this fails too, and the run is cleaned up later
+    // (after STALE_RUN_MS, or at once with --force on the command line)
+    await withRetry(() =>
+      prisma.importRun.update({
+        where: { id: run.id },
+        data: { status: "FAILED", finishedAt: new Date(), message: (e as Error).message.slice(0, 500) },
+      }),
+    ).catch(() => undefined);
     throw e;
   }
 }
