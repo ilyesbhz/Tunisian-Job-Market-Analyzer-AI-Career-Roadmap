@@ -1,79 +1,81 @@
-# Tunisian Job Market Analyzer
+# Tunisian Job Market Analyzer & AI Career Roadmap
 
-## Importing jobs from the ML pipeline
+A web platform for students, recent graduates and professionals to explore the job market in Tunisia
+and abroad (France, United Kingdom): job offers, salaries, market trends, and an AI-generated career
+roadmap based on real offers.
 
-The ML project and this app use separate PostgreSQL databases. Do not point the
-app's `DATABASE_URL` at the ML database: the ML schema is different from the
-Prisma schema used by this app.
+## Features
 
-The ML exporter already produces the JSON format expected by this project:
+- **Job offers**: filter by country, city, sector, skill and level (internship, entry level, experienced);
+  posting date and application deadline; link to the original offer.
+- **Salaries**: everything converted to TND per month with daily exchange rates; comparison with Tunisia
+  in purchasing power (World Bank PPP); model-estimated salary brackets for offers that state none.
+- **Dashboard & trends**: market overview, most requested skills and tools, sectors, salary by level,
+  new offers per day.
+- **Saved offers & searches**, with notifications for new matching offers and approaching deadlines.
+- **AI career roadmap**: a step-by-step plan built from the skills real offers ask for; profile can be
+  filled in by importing a CV (PDF, Word or text).
+- **Administration**: user management and data import from the ML pipeline, with an import history.
 
-```powershell
-cd C:\Users\ilyesbhz\Downloads\export-jobs
-python -m src.export.export_jobs
-```
+## Tech stack
 
-Copy the resulting `exports\jobs.json` to
-`C:\Users\ilyesbhz\Desktop\9raya\web\job-analyzer\data\jobs.json`, or configure
-the ML project's `APP_DATA_DIR` to
-`C:\Users\ilyesbhz\Desktop\9raya\web\job-analyzer\data` so it writes there
-automatically.
+| Layer | Technology |
+|---|---|
+| Frontend + backend | Next.js (App Router, Server Components, Server Actions), TypeScript |
+| UI | Tailwind CSS, shadcn/ui, Recharts |
+| Database | PostgreSQL with Prisma (Neon in production) |
+| Auth | Email + password (bcrypt), session in an httpOnly cookie (JWT, jose) |
+| AI | Local Ollama in development; any OpenAI-compatible API (e.g. OpenRouter) in production |
+| Data | A separate Python ML pipeline (scraping, cleaning, skill extraction) exports `data/jobs.json` and `data/analytics/` |
+| Hosting | Vercel (app) + Neon (database) |
 
-Then configure this project's `.env` with the app database connection:
+## Run locally
 
-```env
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
-```
-
-Apply migrations and import the file:
-
-```powershell
-cd C:\Users\ilyesbhz\Desktop\9raya\web\job-analyzer
-npx prisma migrate deploy
-npm run import:jobs
-```
-
-To import a different JSON file without replacing `data\jobs.json`:
-
-```powershell
-npm run import:jobs -- C:\path\to\jobs.json
-```
-
-The importer validates each record, upserts sources and offers using
-`source + externalId`, and reports invalid records without inserting them.
-
-## Getting Started
-
-First, run the development server:
+Requirements: Node.js 20+, PostgreSQL, and optionally [Ollama](https://ollama.com) for the AI features.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env          # then fill in the values (see the comments in the file)
+npx prisma migrate deploy     # create the tables
+npm run import:jobs           # load data/jobs.json
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then create an account on the site and make it an administrator:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run make:admin -- you@example.com
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Importing data from the ML pipeline
 
-## Learn More
+The ML pipeline and this app use **separate databases**: never point this app's `DATABASE_URL` at the
+ML database (the schemas are different).
 
-To learn more about Next.js, take a look at the following resources:
+1. In the ML project, run the export (`python -m src.export.export_jobs`). With `APP_DATA_DIR` set to this
+   project's `data` folder, it writes `jobs.json` and the analytics files there directly.
+2. Import the file: `npm run import:jobs` (or **Administration → Data import** on the site).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The importer validates every record, adds or updates offers (by source + external id), marks offers no
+longer in the file as inactive (they are kept, so saved offers still work), and logs each run.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run import:jobs -- path/to/other/jobs.json   # import another file
+npm run import:jobs -- --force                   # an earlier import crashed and still shows as running
+```
 
-## Deploy on Vercel
+## Useful commands
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build (run before pushing) |
+| `npm run lint` | Lint |
+| `npm run import:jobs` | Import `data/jobs.json` |
+| `npm run make:admin -- <email>` | Give an existing account the admin role |
+| `npm run test:ai -- <model> [...]` | Compare hosted AI models on the CV import and roadmap tasks |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-"# Tunisian-Job-Market-Analyzer-AI-Career-Roadmap" 
+## Deployment
+
+See **[DEPLOYMENT.md](DEPLOYMENT.md)**: GitHub + Neon (PostgreSQL) + Vercel, environment variables,
+AI provider, custom domain and troubleshooting.
