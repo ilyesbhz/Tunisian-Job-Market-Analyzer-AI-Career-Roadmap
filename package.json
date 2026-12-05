@@ -12,7 +12,8 @@
     "lint": "eslint",
     "import:jobs": "tsx prisma/seed.ts",
     "make:admin": "tsx prisma/make-admin.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:ai": "tsx --conditions=react-server scripts/test-ai.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

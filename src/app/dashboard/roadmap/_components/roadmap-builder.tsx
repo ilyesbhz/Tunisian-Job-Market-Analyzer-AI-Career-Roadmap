@@ -29,7 +29,17 @@ export function RoadmapBuilder({
   const [suggestions, setSuggestions] = useState<string[]>([]);
 
   const [state, action, pending] = useActionState(async (prev: ResumeImportState, formData: FormData) => {
-    const result = await importResume(prev, formData);
+    let result: ResumeImportState;
+    try {
+      result = await importResume(prev, formData);
+    } catch {
+      // The request itself failed: took too long, connection dropped, or the file was refused by the host
+      return {
+        ok: false as const,
+        message:
+          "The import did not finish (the connection dropped or it took too long). Try again, or try a smaller PDF.",
+      };
+    }
     if (result?.ok) {
       const p = result.profile;
       setFormDefaults((d) => ({

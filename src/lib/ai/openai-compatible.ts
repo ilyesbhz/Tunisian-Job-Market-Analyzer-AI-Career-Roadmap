@@ -130,9 +130,20 @@ export const openAiCompatibleProvider: AiProvider = {
       if (!res.ok) throw errorFor(res.status, await res.text().catch(() => ""));
     }
 
-    const data = (await res.json()) as {
+    let data: {
       choices?: { finish_reason?: string; message?: { content?: string | null } }[];
+      error?: { message?: string; code?: number | string };
     };
+    try {
+      data = await res.json();
+    } catch {
+      throw new AiUnavailableError("The AI service returned an unreadable answer. Try again.");
+    }
+    // Some gateways (OpenRouter) report upstream failures as HTTP 200 with an "error" object
+    if (data.error) {
+      const status = Number(data.error.code);
+      throw errorFor(Number.isInteger(status) && status >= 400 ? status : 502, JSON.stringify(data.error));
+    }
     const choice = data.choices?.[0];
     const content = choice?.message?.content?.trim();
     if (!content || choice?.finish_reason === "length") {

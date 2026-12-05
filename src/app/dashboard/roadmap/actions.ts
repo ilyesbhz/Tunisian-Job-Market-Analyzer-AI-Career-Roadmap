@@ -130,6 +130,11 @@ export async function importResume(_prev: ResumeImportState, formData: FormData)
     return { ok: true, profile, savedToProfile: saveToProfile, filled };
   } catch (e) {
     if (e instanceof ResumeError || e instanceof AiUnavailableError) return { ok: false, message: e.message };
-    throw e;
+    // Anything else is a bug or an outage: log it for the admin (Vercel > Logs), keep the page working
+    console.error("[resume] CV import failed:", e);
+    return {
+      ok: false,
+      message: "Something went wrong while reading your CV. Try again, or fill in the form by hand.",
+    };
   }
 }
