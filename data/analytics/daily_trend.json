@@ -526,5 +526,11 @@
   "country": "tn",
   "day": "2026-12-03",
   "new_jobs": 86
+ },
+ {
+  "source": "tanitjobs",
+  "country": "tn",
+  "day": "2026-12-04",
+  "new_jobs": 9
  }
 ]
